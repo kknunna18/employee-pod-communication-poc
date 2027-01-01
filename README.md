@@ -11,7 +11,7 @@ Spring Boot 3.5 / Java 21 application to demonstrate direct Pod-IP HTTP communic
 - `GET /v3/api-docs` — OpenAPI JSON.
 
 ## OpenShift resources
-- Deployment: 3 replicas, resource requests/limits, startup/readiness/liveness probes.
+- StatefulSet: 3 replicas with stable pod ordinals for deterministic partition ownership.
 - ClusterIP Service: stable internal DNS.
 - HTTPS Route: edge TLS termination.
 - ConfigMap: non-secret settings.
