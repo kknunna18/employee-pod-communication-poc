@@ -5,3 +5,4 @@ metadata:
 data:
   SERVER_PORT: "8080"
   POC_SERVICE_URL: "http://employee-pod-poc:8080"
+  # Add DB_URL before deploying to OpenShift. It must point to PostgreSQL reachable from the cluster.
