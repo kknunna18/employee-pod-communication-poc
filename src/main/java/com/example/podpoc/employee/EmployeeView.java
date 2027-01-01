@@ -12,6 +12,7 @@ import java.util.List;
 /** Employee projection based on the fields supplied for this POC. */
 @Entity
 @Table(name = "employee")
+@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
 public class EmployeeView {
     @Id @Column(name = "geid", nullable = false, length = 32)
     private String geid;
