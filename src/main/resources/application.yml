@@ -1,6 +1,23 @@
 server:
   port: 8080
-
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/employee_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:2}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 1000
+        order_inserts: true
+        order_updates: true
 management:
   endpoints:
     web:
@@ -10,6 +27,5 @@ management:
     health:
       probes:
         enabled: true
-
 poc:
   service-url: ${POC_SERVICE_URL:http://employee-pod-poc:8080}
