@@ -50,3 +50,57 @@ Service routing does not guarantee round-robin alternation.
 This is an unauthenticated POC. Keep it in a non-production project. Do not expose the direct-IP diagnostic endpoint in production without authentication, authorization, network restrictions, timeouts, and a strict target allow-list. Arbitrary internal destinations create an SSRF risk.
 
 Pod IPs are ephemeral. Do not persist them as cache ownership identifiers; use service discovery and explicit partition ownership metadata.
+
+
+## PostgreSQL employee dataset
+
+The employee model follows the fields visible in the supplied EmployeeView screenshot. The mock data is synthetic and contains 350,000 deterministic records.
+
+### Create the database
+
+```sql
+CREATE DATABASE employee_db;
+```
+
+### Create the table and indexes
+
+Run from the repository root:
+
+```cmd
+psql -U postgres -d employee_db -f database/postgresql/employee_schema.sql
+```
+
+### Insert 350,000 mock employees
+
+```cmd
+psql -U postgres -d employee_db -f database/postgresql/employee_seed_350k.sql
+```
+
+The seed uses PostgreSQL `generate_series`; no CSV or Java data generator is required. It is repeatable for generated IDs EMP000001 through EMP350000 (upserts those IDs).
+
+### Configure Spring Boot
+
+Set these environment variables before starting the application:
+
+```cmd
+set DB_URL=jdbc:postgresql://localhost:5432/employee_db
+set DB_USERNAME=postgres
+set DB_PASSWORD=your_password
+```
+
+The application uses Hibernate schema validation. Execute the schema SQL first; Hibernate will not create or alter the table.
+
+### Verify
+
+```sql
+SELECT count(*) FROM employee;
+SELECT country_code, count(*) FROM employee GROUP BY country_code ORDER BY country_code;
+SELECT is_active, count(*) FROM employee GROUP BY is_active;
+```
+
+REST endpoints:
+- `GET /api/employees/count`
+- `GET /api/employees?page=0&size=100`
+- `GET /api/employees?page=0&size=100&active=Y`
+
+The list endpoint limits each page to 500 rows. Partition ownership, local partition loading, and distributed evaluation are the next implementation stage; this change adds the database-backed employee model and dataset only.
