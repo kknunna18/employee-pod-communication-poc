@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: employee-pod-poc-config
+data:
+  SERVER_PORT: "8080"
+  POC_SERVICE_URL: "http://employee-pod-poc:8080"

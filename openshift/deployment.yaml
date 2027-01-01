@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: employee-pod-poc
+  labels:
+    app.kubernetes.io/name: employee-pod-poc
+spec:
+  replicas: 3
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: employee-pod-poc
+  template:
+    metadata:
+      labels:
+        app: employee-pod-poc
+        app.kubernetes.io/name: employee-pod-poc
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: employee-pod-poc
+          image: image-registry.openshift-image-registry.svc:5000/kumar-nunna06-dev/employee-pod-poc:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: POC_SERVICE_URL
+              value: http://employee-pod-poc:8080
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
