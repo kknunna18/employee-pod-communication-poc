@@ -1,0 +1,78 @@
+apiVersion: template.openshift.io/v1
+kind: Template
+metadata:
+  name: employee-pod-poc
+parameters:
+  - name: PROJECT
+    required: true
+  - name: IMAGE_REGISTRY
+    required: true
+objects:
+  - apiVersion: v1
+    kind: Service
+    metadata:
+      name: employee-pod-poc
+      labels:
+        app: employee-pod-poc
+    spec:
+      type: ClusterIP
+      selector:
+        app: employee-pod-poc
+      ports:
+        - name: http
+          port: 8080
+          targetPort: 8080
+          protocol: TCP
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: employee-pod-poc
+      labels:
+        app: employee-pod-poc
+    spec:
+      replicas: 3
+      selector:
+        matchLabels:
+          app: employee-pod-poc
+      template:
+        metadata:
+          labels:
+            app: employee-pod-poc
+        spec:
+          containers:
+            - name: employee-pod-poc
+              image: ${IMAGE_REGISTRY}/${PROJECT}/employee-pod-poc:latest
+              imagePullPolicy: Always
+              ports:
+                - name: http
+                  containerPort: 8080
+                  protocol: TCP
+              env:
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
+                - name: POD_IP
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: status.podIP
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: 500m
+                  memory: 512Mi
+              readinessProbe:
+                httpGet:
+                  path: /actuator/health/readiness
+                  port: 8080
+                initialDelaySeconds: 20
+                periodSeconds: 10
+              livenessProbe:
+                httpGet:
+                  path: /actuator/health/liveness
+                  port: 8080
+                initialDelaySeconds: 40
+                periodSeconds: 20

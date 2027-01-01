@@ -1,0 +1,9 @@
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: employee-pod-poc
+  labels:
+    app: employee-pod-poc
+spec:
+  lookupPolicy:
+    local: true
