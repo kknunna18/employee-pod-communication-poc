@@ -29,3 +29,8 @@ management:
         enabled: true
 poc:
   service-url: ${POC_SERVICE_URL:http://employee-pod-poc:8080}
+employee:
+  partition:
+    count: ${EMPLOYEE_PARTITION_COUNT:3}
+    id: ${EMPLOYEE_PARTITION_ID:-1}
+    headless-service: ${EMPLOYEE_PARTITION_HEADLESS_SERVICE:employee-pod-poc-headless}
