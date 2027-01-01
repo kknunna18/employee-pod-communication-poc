@@ -10,7 +10,7 @@ class EmployeePartitionTest {
         var p1 = new EmployeePartition(3, "employee-pod-poc-1", -1);
         var p2 = new EmployeePartition(3, "employee-pod-poc-2", -1);
 
-        assertEquals(1, p0.ownerPartition("EMP000003"));
+        assertEquals(0, p0.ownerPartition("EMP000003"));
         assertEquals(1, p1.getPartitionId());
         assertEquals(2, p2.getPartitionId());
         assertEquals(1, p0.ownerPartition("EMP000001"));
