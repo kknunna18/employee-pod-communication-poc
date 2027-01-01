@@ -118,7 +118,8 @@ Ownership is deterministic from the numeric GEID suffix: `partitionId = numericG
 Each pod loads only its assigned rows into an in-memory map after the application is ready. A lookup is served locally by the owner or forwarded to the owner pod using the headless Service DNS. The regular ClusterIP Service remains the client entry point.
 
 ### New APIs
-- `GET /api/employees/partition` — current pod, partition ID, local row count, DB partition count, and load duration.\n- `GET /api/employees/benchmark/{geid}` — diagnostic comparison of a PostgreSQL primary-key read and owner-routed partition lookup.
+- `GET /api/employees/partition` — current pod, partition ID, local row count, DB partition count, and load duration.
+- `GET /api/employees/benchmark/{geid}` — diagnostic comparison of a PostgreSQL primary-key read and owner-routed partition lookup.
 - `GET /api/employees/lookup/{geid}` — locate the owning pod and return the employee from its local partition.
 - `GET /api/employees/internal/{geid}` — owner-only internal lookup used for pod-to-pod forwarding.
 
