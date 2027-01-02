@@ -7,11 +7,9 @@ import java.util.Map;
 @RequestMapping("/api/employees")
 public class EmployeePartitionController {
     private final EmployeePartitionService service;
-    private final EmployeePartition partition;
 
-    public EmployeePartitionController(EmployeePartitionService service, EmployeePartition partition) {
+    public EmployeePartitionController(EmployeePartitionService service) {
         this.service = service;
-        this.partition = partition;
     }
 
     /** Routes the lookup to the pod that owns the GEID. */
@@ -26,6 +24,15 @@ public class EmployeePartitionController {
         return service.lookupOwned(geid);
     }
 
+    /** Returns the local pod's partition and Caffeine cache statistics. */
     @GetMapping("/partition")
-    public Map<String, Object> partitionStatus() { return service.status(); }
+    public Map<String, Object> partitionStatus() {
+        return service.status();
+    }
+
+    /** Aggregates partition status from every StatefulSet pod using headless Service DNS. */
+    @GetMapping("/partition/summary")
+    public Map<String, Object> partitionSummary() {
+        return service.summary();
+    }
 }
