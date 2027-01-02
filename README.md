@@ -11,7 +11,7 @@ Spring Boot 3.5 / Java 21 application to demonstrate direct Pod-IP HTTP communic
 - `GET /v3/api-docs` — OpenAPI JSON.
 
 ## OpenShift resources
-- Deployment: 3 replicas, resource requests/limits, startup/readiness/liveness probes.
+- StatefulSet: 3 replicas with stable pod ordinals for deterministic partition ownership.
 - ClusterIP Service: stable internal DNS.
 - HTTPS Route: edge TLS termination.
 - ConfigMap: non-secret settings.
@@ -104,3 +104,47 @@ REST endpoints:
 - `GET /api/employees?page=0&size=100&active=Y`
 
 The list endpoint limits each page to 500 rows. Partition ownership, local partition loading, and distributed evaluation are the next implementation stage; this change adds the database-backed employee model and dataset only.
+
+
+## Three-pod employee partitioning
+
+The partitioning stage uses a StatefulSet so each pod has a stable ordinal and DNS identity:
+- `employee-pod-poc-0` owns partition 0.
+- `employee-pod-poc-1` owns partition 1.
+- `employee-pod-poc-2` owns partition 2.
+
+Ownership is deterministic from the numeric GEID suffix: `partitionId = numericGeid % 3`. For example, EMP000001 belongs to pod 1, EMP000002 to pod 2, and EMP000003 to pod 0. No ownership table or schema change is required.
+
+Each pod loads only its assigned rows into an in-memory map after the application is ready. A lookup is served locally by the owner or forwarded to the owner pod using the headless Service DNS. The regular ClusterIP Service remains the client entry point.
+
+### New APIs
+- `GET /api/employees/partition` — current pod, partition ID, local row count, DB partition count, and load duration.
+- `GET /api/employees/benchmark/{geid}` — diagnostic comparison of a PostgreSQL primary-key read and owner-routed partition lookup.
+- `GET /api/employees/lookup/{geid}` — locate the owning pod and return the employee from its local partition.
+- `GET /api/employees/internal/{geid}` — owner-only internal lookup used for pod-to-pod forwarding.
+
+### OpenShift apply
+
+Create the DB secret once (use the actual PostgreSQL credentials; do not commit the secret):
+```cmd
+oc create secret generic employee-pod-poc-db --from-literal=DB_USERNAME=postgres --from-literal=DB_PASSWORD=<your-password>
+oc apply -f openshift/configmap.yaml
+oc apply -f openshift/headless-service.yaml
+oc apply -f openshift/service.yaml
+oc apply -f openshift/deployment.yaml
+oc apply -f openshift/route.yaml
+oc rollout status statefulset/employee-pod-poc
+oc get pods -l app=employee-pod-poc -o wide
+```
+
+The OpenShift ConfigMap must contain `DB_URL` pointing to a PostgreSQL host reachable from the cluster. Do not use `localhost` unless PostgreSQL runs in the same pod. The existing `localhost:5432` URL is for local development only.
+
+### Local verification
+```cmd
+curl http://localhost:8080/api/employees/partition
+curl http://localhost:8080/api/employees/lookup/EMP000001
+curl http://localhost:8080/api/employees/lookup/EMP000002
+curl http://localhost:8080/api/employees/lookup/EMP000003
+```
+
+This is a POC implementation. Each pod independently loads its deterministic partition from PostgreSQL at startup. It is not a replicated cache, does not dynamically rebalance partitions, and requires the three StatefulSet replicas plus reachable headless-Service DNS for cross-pod lookups.

@@ -1,11 +1,13 @@
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: employee-pod-poc
   labels:
     app.kubernetes.io/name: employee-pod-poc
 spec:
+  serviceName: employee-pod-poc-headless
   replicas: 3
+  podManagementPolicy: Parallel
   revisionHistoryLimit: 3
   selector:
     matchLabels:
@@ -36,19 +38,37 @@ spec:
                   fieldPath: status.podIP
             - name: POC_SERVICE_URL
               value: http://employee-pod-poc:8080
+            - name: DB_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: employee-pod-poc-config
+                  key: DB_URL
+                  optional: true
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: employee-pod-poc-db
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: employee-pod-poc-db
+                  key: DB_PASSWORD
+            - name: EMPLOYEE_PARTITION_COUNT
+              value: "3"
           resources:
             requests:
-              cpu: 100m
-              memory: 256Mi
-            limits:
-              cpu: 500m
+              cpu: 200m
               memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
           startupProbe:
             httpGet:
               path: /actuator/health
               port: http
             periodSeconds: 5
-            failureThreshold: 30
+            failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

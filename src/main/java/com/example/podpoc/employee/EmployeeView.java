@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.List;
 /** Employee projection based on the fields supplied for this POC. */
 @Entity
 @Table(name = "employee")
+@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
 public class EmployeeView {
     @Id @Column(name = "geid", nullable = false, length = 32)
     private String geid;
