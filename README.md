@@ -123,11 +123,25 @@ Each pod loads only its assigned rows into an in-memory map after the applicatio
 - `GET /api/employees/lookup/{geid}` — locate the owning pod and return the employee from its local partition.
 - `GET /api/employees/internal/{geid}` — owner-only internal lookup used for pod-to-pod forwarding.
 
-### OpenShift apply
+### OpenShift deployment
 
-Create the DB secret once (use the actual PostgreSQL credentials; do not commit the secret):
-```cmd
-oc create secret generic employee-pod-poc-db --from-literal=DB_USERNAME=postgres --from-literal=DB_PASSWORD=<your-password>
+The manifests below deploy a three-replica StatefulSet. Before applying them, edit `openshift/configmap.yaml` and replace `REPLACE_WITH_POSTGRES_HOST` in `DB_URL` with the real PostgreSQL hostname or IP reachable from the OpenShift cluster. Do not use `localhost` unless PostgreSQL is running in the same pod. The database and employee table must already exist and contain the dataset.
+
+Build and publish the image from this branch:
+```bash
+oc project kumar-nunna06-dev
+oc apply -f openshift/imagestream.yaml
+oc apply -f openshift/buildconfig.yaml
+oc start-build employee-pod-poc --from-dir=. --follow
+```
+
+Create or update the database Secret (do not commit credentials to Git). If it already exists, use `oc set data secret/employee-pod-poc-db DB_USERNAME=... DB_PASSWORD=...` or update it through your approved secret-management process:
+```bash
+oc create secret generic employee-pod-poc-db --from-literal=DB_USERNAME=<your-db-username> --from-literal=DB_PASSWORD=<your-db-password>
+```
+
+Apply the resources in this order:
+```bash
 oc apply -f openshift/configmap.yaml
 oc apply -f openshift/headless-service.yaml
 oc apply -f openshift/service.yaml
@@ -135,9 +149,17 @@ oc apply -f openshift/deployment.yaml
 oc apply -f openshift/route.yaml
 oc rollout status statefulset/employee-pod-poc
 oc get pods -l app=employee-pod-poc -o wide
+oc get svc employee-pod-poc employee-pod-poc-headless
+oc get route employee-pod-poc
 ```
 
-The OpenShift ConfigMap must contain `DB_URL` pointing to a PostgreSQL host reachable from the cluster. Do not use `localhost` unless PostgreSQL runs in the same pod. The existing `localhost:5432` URL is for local development only.
+The StatefulSet requires `DB_URL` from the ConfigMap and `DB_USERNAME`/`DB_PASSWORD` from the Secret. All three are injected as container environment variables. Changing ConfigMap or Secret values does not update existing process environments; restart the StatefulSet after changing them:
+```bash
+oc rollout restart statefulset/employee-pod-poc
+oc rollout status statefulset/employee-pod-poc
+```
+
+For an existing Secret, do not run the `oc create secret` command again unchanged; it will report that the Secret already exists.
 
 ### Local verification
 ```cmd
