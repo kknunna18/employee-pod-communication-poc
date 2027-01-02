@@ -51,7 +51,6 @@ This is an unauthenticated POC. Keep it in a non-production project. Do not expo
 
 Pod IPs are ephemeral. Do not persist them as cache ownership identifiers; use service discovery and explicit partition ownership metadata.
 
-
 ## PostgreSQL employee dataset
 
 The employee model follows the fields visible in the supplied EmployeeView screenshot. The mock data is synthetic and contains 350,000 deterministic records.
@@ -105,7 +104,6 @@ REST endpoints:
 
 The list endpoint limits each page to 500 rows. Partition ownership, local partition loading, and distributed evaluation are the next implementation stage; this change adds the database-backed employee model and dataset only.
 
-
 ## Three-pod employee partitioning
 
 The partitioning stage uses a StatefulSet so each pod has a stable ordinal and DNS identity:
@@ -115,58 +113,66 @@ The partitioning stage uses a StatefulSet so each pod has a stable ordinal and D
 
 Ownership is deterministic from the numeric GEID suffix: `partitionId = numericGeid % 3`. For example, EMP000001 belongs to pod 1, EMP000002 to pod 2, and EMP000003 to pod 0. No ownership table or schema change is required.
 
-Each pod loads only its assigned rows into an in-memory map after the application is ready. A lookup is served locally by the owner or forwarded to the owner pod using the headless Service DNS. The regular ClusterIP Service remains the client entry point.
+Each pod loads only its assigned rows into a local cache after the application is ready. A lookup is served locally by the owner or forwarded to the owner pod using the headless Service DNS. The regular ClusterIP Service remains the client entry point.
 
-### New APIs
-- `GET /api/employees/partition` — current pod, partition ID, local row count, DB partition count, and load duration.
+### APIs
+
+- `GET /api/employees/partition` — current pod's partition status, database partition count, load duration, and Caffeine cache statistics.
+- `GET /api/employees/partition/summary` — queries all three StatefulSet pods through headless Service DNS and aggregates their status. Unreachable pods are listed under `unavailablePods`; their employee count is not treated as zero.
 - `GET /api/employees/benchmark/{geid}` — diagnostic comparison of a PostgreSQL primary-key read and owner-routed partition lookup.
 - `GET /api/employees/lookup/{geid}` — locate the owning pod and return the employee from its local partition.
 - `GET /api/employees/internal/{geid}` — owner-only internal lookup used for pod-to-pod forwarding.
 
+### Caffeine cache configuration
+
+Each pod has its own Caffeine cache. It only stores employees assigned to that pod's partition; this is not a shared/distributed cache. The default maximum is 150,000 entries per pod, configurable with:
+
+```bash
+EMPLOYEE_CACHE_MAXIMUM_SIZE=150000
+```
+
+The cache records hits, misses, hit rate, and evictions. No time-based expiry is configured because the POC preloads the complete partition at startup and should retain those entries for the lifetime of the pod. A restart reloads the partition from PostgreSQL. Changes made directly in PostgreSQL are not automatically reflected in an already-running pod cache; a refresh/invalidation strategy is a separate enhancement.
+
+### Example requests
+
+```bash
+curl http://localhost:8080/api/employees/partition
+curl http://localhost:8080/api/employees/partition/summary
+curl http://localhost:8080/api/employees/lookup/EMP000001
+curl http://localhost:8080/api/employees/lookup/EMP000002
+curl http://localhost:8080/api/employees/lookup/EMP000003
+```
+
+For 350,000 GEIDs with numeric suffixes 1 through 350,000, the expected partition counts are 116,666 for partition 0 and 116,667 each for partitions 1 and 2. Actual counts are reported by the API based on the current database.
+
 ### OpenShift deployment
 
-The manifests below deploy a three-replica StatefulSet. Before applying them, edit `openshift/configmap.yaml` and replace `REPLACE_WITH_POSTGRES_HOST` in `DB_URL` with the real PostgreSQL hostname or IP reachable from the OpenShift cluster. Do not use `localhost` unless PostgreSQL is running in the same pod. The database and employee table must already exist and contain the dataset.
+The manifests deploy a three-replica StatefulSet. Before applying them, ensure `openshift/configmap.yaml` contains a PostgreSQL URL reachable from the OpenShift cluster. Do not use localhost unless PostgreSQL is running in the same pod. The database and employee table must already exist and contain the dataset.
 
-Build and publish the image from this branch:
 ```bash
 oc project kumar-nunna06-dev
 oc apply -f openshift/imagestream.yaml
 oc apply -f openshift/buildconfig.yaml
 oc start-build employee-pod-poc --from-dir=. --follow
-```
-
-Create or update the database Secret (do not commit credentials to Git). If it already exists, use `oc set data secret/employee-pod-poc-db DB_USERNAME=... DB_PASSWORD=...` or update it through your approved secret-management process:
-```bash
-oc create secret generic employee-pod-poc-db --from-literal=DB_USERNAME=<your-db-username> --from-literal=DB_PASSWORD=<your-db-password>
-```
-
-Apply the resources in this order:
-```bash
 oc apply -f openshift/configmap.yaml
 oc apply -f openshift/headless-service.yaml
 oc apply -f openshift/service.yaml
 oc apply -f openshift/deployment.yaml
 oc apply -f openshift/route.yaml
 oc rollout status statefulset/employee-pod-poc
-oc get pods -l app=employee-pod-poc -o wide
-oc get svc employee-pod-poc employee-pod-poc-headless
-oc get route employee-pod-poc
 ```
 
-The StatefulSet requires `DB_URL` from the ConfigMap and `DB_USERNAME`/`DB_PASSWORD` from the Secret. All three are injected as container environment variables. Changing ConfigMap or Secret values does not update existing process environments; restart the StatefulSet after changing them:
+Create the database Secret without committing credentials to Git:
+
+```bash
+oc create secret generic employee-pod-poc-db --from-literal=DB_USERNAME=<your-db-username> --from-literal=DB_PASSWORD=<your-db-password>
+```
+
+If the Secret already exists, update it through your approved secret-management process rather than recreating it. Restart the StatefulSet after changing ConfigMap or Secret values so the new environment values are loaded:
+
 ```bash
 oc rollout restart statefulset/employee-pod-poc
 oc rollout status statefulset/employee-pod-poc
 ```
 
-For an existing Secret, do not run the `oc create secret` command again unchanged; it will report that the Secret already exists.
-
-### Local verification
-```cmd
-curl http://localhost:8080/api/employees/partition
-curl http://localhost:8080/api/employees/lookup/EMP000001
-curl http://localhost:8080/api/employees/lookup/EMP000002
-curl http://localhost:8080/api/employees/lookup/EMP000003
-```
-
-This is a POC implementation. Each pod independently loads its deterministic partition from PostgreSQL at startup. It is not a replicated cache, does not dynamically rebalance partitions, and requires the three StatefulSet replicas plus reachable headless-Service DNS for cross-pod lookups.
+This remains a POC. Each pod independently loads its deterministic partition from PostgreSQL at startup. It does not dynamically rebalance partitions or automatically refresh cached employee data. It requires the three StatefulSet replicas and reachable headless-Service DNS for cross-pod lookups.
