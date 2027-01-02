@@ -1,5 +1,8 @@
 package com.example.podpoc.employee;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -7,13 +10,18 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/employees")
 public class EmployeeBenchmarkController {
+    private static final Logger log = LoggerFactory.getLogger(EmployeeBenchmarkController.class);
+
     private final EmployeeRepository employeeRepository;
     private final EmployeePartitionService partitionService;
+    private final String podName;
 
     public EmployeeBenchmarkController(EmployeeRepository employeeRepository,
-                                       EmployeePartitionService partitionService) {
+                                       EmployeePartitionService partitionService,
+                                       @Value("${POD_NAME:local}") String podName) {
         this.employeeRepository = employeeRepository;
         this.partitionService = partitionService;
+        this.podName = podName;
     }
 
     /** Compares a direct PostgreSQL primary-key read with owner-routed partition lookup. */
@@ -26,6 +34,11 @@ public class EmployeeBenchmarkController {
         long partitionStarted = System.nanoTime();
         var partitionResult = partitionService.lookup(geid);
         long partitionMs = (System.nanoTime() - partitionStarted) / 1_000_000;
+
+        log.info("EMPLOYEE_BENCHMARK requestPod={} geid={} databaseFound={} databaseReadMs={} partitionFound={} partitionLookupMs={} ownerPod={} ownerPartition={} source={}",
+                podName, geid, databaseEmployee != null, databaseMs,
+                partitionResult.employee() != null, partitionMs, partitionResult.ownerPod(),
+                partitionResult.partitionId(), partitionResult.source());
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("geid", geid);
