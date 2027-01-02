@@ -34,3 +34,5 @@ employee:
     count: ${EMPLOYEE_PARTITION_COUNT:3}
     id: ${EMPLOYEE_PARTITION_ID:-1}
     headless-service: ${EMPLOYEE_PARTITION_HEADLESS_SERVICE:employee-pod-poc-headless}
+  cache:
+    maximum-size: ${EMPLOYEE_CACHE_MAXIMUM_SIZE:150000}
