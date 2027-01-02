@@ -43,7 +43,7 @@ spec:
                 configMapKeyRef:
                   name: employee-pod-poc-config
                   key: DB_URL
-                  optional: true
+                  optional: false
             - name: DB_USERNAME
               valueFrom:
                 secretKeyRef:
